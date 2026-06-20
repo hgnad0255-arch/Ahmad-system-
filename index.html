@@ -1,0 +1,864 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="المختبر">
+<meta name="theme-color" content="#6a0dad">
+<link rel="manifest" href="manifest.json">
+<title>نظام إدارة أجهزة المختبر</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  :root {
+    --purple: #6a0dad;
+    --purple-dark: #4a0080;
+    --purple-light: #9b30ff;
+    --purple-bg: #f3e8ff;
+    --green: #16a34a;
+    --red: #dc2626;
+    --orange: #ea580c;
+    --blue: #2563eb;
+    --gray: #6b7280;
+    --white: #ffffff;
+    --shadow: 0 4px 20px rgba(106,13,173,0.15);
+  }
+  body {
+    font-family: 'Segoe UI', Tahoma, Arial, sans-serif;
+    background: linear-gradient(135deg, #f3e8ff 0%, #ede9fe 100%);
+    min-height: 100vh;
+    color: #1f1f1f;
+  }
+
+  /* ===== SCREENS ===== */
+  .screen { display:none; min-height:100vh; }
+  .screen.active { display:flex; flex-direction:column; }
+
+  /* ===== LOGIN ===== */
+  #loginScreen {
+    justify-content: center;
+    align-items: center;
+    background: linear-gradient(160deg, #4a0080 0%, #6a0dad 50%, #9b30ff 100%);
+  }
+  .login-box {
+    background: white;
+    border-radius: 24px;
+    padding: 40px 32px;
+    width: 90%;
+    max-width: 380px;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+    text-align: center;
+  }
+  .login-logo {
+    width: 80px; height: 80px;
+    background: linear-gradient(135deg, #6a0dad, #9b30ff);
+    border-radius: 20px;
+    margin: 0 auto 20px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 36px;
+  }
+  .login-hospital { font-size: 13px; color: var(--purple); font-weight: 700; line-height: 1.6; margin-bottom: 6px; }
+  .login-dept { font-size: 11px; color: var(--gray); margin-bottom: 24px; }
+  .login-box h2 { font-size: 18px; color: var(--purple-dark); margin-bottom: 24px; }
+  .login-box input {
+    width: 100%; padding: 12px 16px;
+    border: 2px solid #e5e7eb; border-radius: 12px;
+    font-size: 15px; margin-bottom: 14px;
+    text-align: right; direction: rtl;
+    outline: none; transition: border-color 0.2s;
+  }
+  .login-box input:focus { border-color: var(--purple); }
+  .btn-login {
+    width: 100%; padding: 14px;
+    background: linear-gradient(135deg, #6a0dad, #9b30ff);
+    color: white; border: none; border-radius: 12px;
+    font-size: 16px; font-weight: 700; cursor: pointer;
+    transition: transform 0.1s;
+  }
+  .btn-login:active { transform: scale(0.98); }
+  .login-error { color: var(--red); font-size: 13px; margin-top: 10px; display:none; }
+  .login-designer { font-size: 11px; color: #ccc; margin-top: 20px; }
+
+  /* ===== HEADER ===== */
+  .header {
+    background: linear-gradient(135deg, #4a0080, #6a0dad);
+    color: white;
+    padding: 12px 16px;
+    position: sticky; top: 0; z-index: 100;
+    box-shadow: 0 2px 12px rgba(0,0,0,0.2);
+  }
+  .header-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px; }
+  .header-title { font-size: 13px; font-weight: 700; line-height: 1.5; }
+  .header-sub { font-size: 10px; opacity: 0.8; }
+  .header-user { display: flex; align-items: center; gap: 8px; }
+  .user-badge {
+    background: rgba(255,255,255,0.2);
+    padding: 4px 10px; border-radius: 20px;
+    font-size: 12px;
+  }
+  .btn-logout {
+    background: rgba(255,255,255,0.15);
+    border: none; color: white;
+    padding: 5px 10px; border-radius: 8px;
+    font-size: 12px; cursor: pointer;
+  }
+
+  /* ===== MAIN CONTENT ===== */
+  .main { padding: 16px; flex: 1; }
+
+  /* ===== ACTION BUTTONS ===== */
+  .actions-bar {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    margin-bottom: 14px;
+  }
+  .action-btn {
+    display: flex; align-items: center; justify-content: center;
+    gap: 8px; padding: 13px 10px;
+    border: none; border-radius: 14px;
+    font-size: 14px; font-weight: 700;
+    cursor: pointer; color: white;
+    transition: transform 0.1s, box-shadow 0.1s;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+  }
+  .action-btn:active { transform: scale(0.97); }
+  .btn-add { background: linear-gradient(135deg, #16a34a, #22c55e); }
+  .btn-edit { background: linear-gradient(135deg, #2563eb, #3b82f6); }
+  .btn-delete { background: linear-gradient(135deg, #dc2626, #ef4444); }
+  .btn-print { background: linear-gradient(135deg, #ea580c, #f97316); }
+  .btn-save-icon { background: linear-gradient(135deg, #7c3aed, #a855f7); }
+  .btn-qr { background: linear-gradient(135deg, #0891b2, #06b6d4); }
+
+  /* ===== SEARCH ===== */
+  .search-wrap {
+    position: relative;
+    margin-bottom: 14px;
+  }
+  .search-wrap input {
+    width: 100%; padding: 13px 44px 13px 16px;
+    border: 2px solid #e5e7eb; border-radius: 14px;
+    font-size: 15px; background: white;
+    outline: none; transition: border-color 0.2s;
+    text-align: right;
+    box-shadow: var(--shadow);
+  }
+  .search-wrap input:focus { border-color: var(--purple); }
+  .search-icon {
+    position: absolute; right: 14px; top: 50%;
+    transform: translateY(-50%); font-size: 18px; color: var(--gray);
+  }
+
+  /* ===== DATA TABLE ===== */
+  .data-box {
+    background: white;
+    border-radius: 18px;
+    box-shadow: var(--shadow);
+    overflow: hidden;
+  }
+  .data-box-header {
+    background: linear-gradient(135deg, #4a0080, #6a0dad);
+    color: white; padding: 12px 16px;
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .data-box-header span { font-size: 14px; font-weight: 700; }
+  .device-count {
+    background: rgba(255,255,255,0.25);
+    padding: 2px 10px; border-radius: 20px;
+    font-size: 12px;
+  }
+  .table-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; min-width: 600px; }
+  th {
+    background: #f3e8ff; color: var(--purple-dark);
+    padding: 11px 12px; font-size: 12px; text-align: center;
+    border-bottom: 2px solid #e5e7eb;
+  }
+  td {
+    padding: 11px 12px; font-size: 12px; text-align: center;
+    border-bottom: 1px solid #f3f4f6;
+  }
+  tr:last-child td { border-bottom: none; }
+  tr:hover td { background: #faf5ff; }
+  .row-actions { display: flex; gap: 6px; justify-content: center; }
+  .row-btn {
+    padding: 5px 10px; border: none; border-radius: 8px;
+    font-size: 11px; cursor: pointer; color: white;
+    font-weight: 600;
+  }
+  .row-btn.edit { background: var(--blue); }
+  .row-btn.del { background: var(--red); }
+  .row-btn.qr { background: #0891b2; }
+  .empty-state {
+    text-align: center; padding: 40px 20px;
+    color: var(--gray);
+  }
+  .empty-state .empty-icon { font-size: 48px; margin-bottom: 12px; }
+
+  /* ===== MODAL ===== */
+  .modal-overlay {
+    display: none; position: fixed;
+    inset: 0; background: rgba(0,0,0,0.55);
+    z-index: 200; align-items: center; justify-content: center;
+    padding: 16px;
+  }
+  .modal-overlay.open { display: flex; }
+  .modal {
+    background: white; border-radius: 24px;
+    width: 100%; max-width: 480px;
+    max-height: 90vh; overflow-y: auto;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+  }
+  .modal-header {
+    background: linear-gradient(135deg, #4a0080, #6a0dad);
+    color: white; padding: 18px 20px;
+    border-radius: 24px 24px 0 0;
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .modal-header h3 { font-size: 16px; font-weight: 700; }
+  .modal-close {
+    background: rgba(255,255,255,0.2);
+    border: none; color: white;
+    width: 32px; height: 32px; border-radius: 10px;
+    font-size: 18px; cursor: pointer; line-height: 1;
+  }
+  .modal-body { padding: 20px; }
+  .form-group { margin-bottom: 16px; }
+  .form-group label { display: block; font-size: 13px; font-weight: 600; color: var(--purple-dark); margin-bottom: 6px; }
+  .form-group input,
+  .form-group select {
+    width: 100%; padding: 12px 14px;
+    border: 2px solid #e5e7eb; border-radius: 12px;
+    font-size: 14px; outline: none;
+    transition: border-color 0.2s;
+    text-align: right; direction: rtl;
+  }
+  .form-group input:focus,
+  .form-group select:focus { border-color: var(--purple); }
+  .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .modal-footer {
+    padding: 0 20px 20px;
+    display: flex; gap: 10px;
+  }
+  .btn-save {
+    flex: 1; padding: 13px;
+    background: linear-gradient(135deg, #16a34a, #22c55e);
+    color: white; border: none; border-radius: 12px;
+    font-size: 15px; font-weight: 700; cursor: pointer;
+  }
+  .btn-cancel {
+    flex: 1; padding: 13px;
+    background: #f3f4f6;
+    color: var(--gray); border: none; border-radius: 12px;
+    font-size: 15px; font-weight: 700; cursor: pointer;
+  }
+
+  /* ===== QR MODAL ===== */
+  .qr-modal-body { padding: 24px; text-align: center; }
+  .qr-device-name { font-size: 18px; font-weight: 700; color: var(--purple-dark); margin-bottom: 4px; }
+  .qr-device-model { font-size: 13px; color: var(--gray); margin-bottom: 20px; }
+  #qrContainer { display: flex; justify-content: center; margin-bottom: 20px; }
+  #qrContainer canvas, #qrContainer img { border-radius: 12px; border: 4px solid var(--purple-bg); }
+  .qr-info-grid {
+    display: grid; grid-template-columns: 1fr 1fr;
+    gap: 8px; text-align: right; margin-bottom: 20px;
+  }
+  .qr-info-item {
+    background: var(--purple-bg);
+    border-radius: 10px; padding: 10px 12px;
+  }
+  .qr-info-label { font-size: 10px; color: var(--gray); margin-bottom: 2px; }
+  .qr-info-value { font-size: 13px; font-weight: 700; color: var(--purple-dark); }
+  .qr-scan-hint { font-size: 12px; color: var(--gray); margin-top: 8px; }
+
+  /* ===== ACCOUNTS SCREEN ===== */
+  #accountsScreen .main { background: transparent; }
+  .accounts-list { display: flex; flex-direction: column; gap: 10px; margin-top: 14px; }
+  .account-card {
+    background: white; border-radius: 14px;
+    padding: 14px 16px;
+    display: flex; align-items: center; justify-content: space-between;
+    box-shadow: var(--shadow);
+  }
+  .account-info { display: flex; align-items: center; gap: 10px; }
+  .account-avatar {
+    width: 40px; height: 40px;
+    background: linear-gradient(135deg, #6a0dad, #9b30ff);
+    border-radius: 12px;
+    display: flex; align-items: center; justify-content: center;
+    color: white; font-size: 18px;
+  }
+  .account-name { font-size: 14px; font-weight: 700; }
+  .account-role {
+    font-size: 11px;
+    padding: 2px 8px; border-radius: 6px;
+    display: inline-block; margin-top: 2px;
+  }
+  .role-admin { background: #fef3c7; color: #92400e; }
+  .role-user { background: var(--purple-bg); color: var(--purple-dark); }
+  .btn-remove-acc {
+    background: var(--red); color: white;
+    border: none; padding: 7px 12px;
+    border-radius: 10px; font-size: 12px; cursor: pointer;
+  }
+
+  /* ===== NAV ===== */
+  .bottom-nav {
+    background: white;
+    border-top: 1px solid #e5e7eb;
+    padding: 8px 0 12px;
+    display: flex; justify-content: space-around;
+    position: sticky; bottom: 0;
+    box-shadow: 0 -4px 16px rgba(0,0,0,0.08);
+  }
+  .nav-item {
+    display: flex; flex-direction: column; align-items: center;
+    gap: 3px; background: none; border: none;
+    cursor: pointer; padding: 6px 16px; border-radius: 12px;
+    transition: background 0.15s;
+  }
+  .nav-item.active { background: var(--purple-bg); }
+  .nav-item .nav-icon { font-size: 22px; }
+  .nav-item .nav-label { font-size: 11px; color: var(--gray); }
+  .nav-item.active .nav-label { color: var(--purple); font-weight: 700; }
+
+  /* ===== DESIGNER MARK ===== */
+  .designer-mark {
+    text-align: center; padding: 10px;
+    font-size: 10px; color: #aaa;
+  }
+
+  /* ===== CONFIRM DIALOG ===== */
+  .confirm-overlay {
+    display: none; position: fixed; inset: 0;
+    background: rgba(0,0,0,0.6); z-index: 300;
+    align-items: center; justify-content: center; padding: 20px;
+  }
+  .confirm-overlay.open { display: flex; }
+  .confirm-box {
+    background: white; border-radius: 20px;
+    padding: 28px 24px; max-width: 320px; width: 100%;
+    text-align: center; box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+  }
+  .confirm-icon { font-size: 48px; margin-bottom: 12px; }
+  .confirm-title { font-size: 18px; font-weight: 700; margin-bottom: 8px; color: var(--red); }
+  .confirm-msg { font-size: 14px; color: var(--gray); margin-bottom: 22px; }
+  .confirm-btns { display: flex; gap: 10px; }
+  .btn-confirm-yes { flex:1; padding:12px; background: var(--red); color:white; border:none; border-radius:12px; font-size:15px; font-weight:700; cursor:pointer; }
+  .btn-confirm-no { flex:1; padding:12px; background:#f3f4f6; color:var(--gray); border:none; border-radius:12px; font-size:15px; font-weight:700; cursor:pointer; }
+
+  /* ===== TOAST ===== */
+  .toast {
+    position: fixed; bottom: 80px; left: 50%; transform: translateX(-50%);
+    background: #1f1f1f; color: white;
+    padding: 12px 24px; border-radius: 20px;
+    font-size: 14px; z-index: 400;
+    opacity: 0; transition: opacity 0.3s;
+    white-space: nowrap;
+  }
+  .toast.show { opacity: 1; }
+
+  @media print {
+    .header, .bottom-nav, .actions-bar, .search-wrap, .row-actions { display:none!important; }
+    .data-box { box-shadow: none; }
+    table { min-width: unset; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ===== LOGIN SCREEN ===== -->
+<div id="loginScreen" class="screen active">
+  <div class="login-box">
+    <div class="login-logo">🔬</div>
+    <div class="login-hospital">دائرة صحة البصرة<br>مستشفى البصرة للنسائية والأطفال</div>
+    <div class="login-dept">شعبة المختبر — وحدة المخزن الداخلي</div>
+    <h2>تسجيل الدخول</h2>
+    <input type="text" id="loginUser" placeholder="اسم المستخدم" autocomplete="username">
+    <input type="password" id="loginPass" placeholder="كلمة المرور" autocomplete="current-password">
+    <button class="btn-login" onclick="doLogin()">دخول</button>
+    <div class="login-error" id="loginError">❌ اسم المستخدم أو كلمة المرور غلط</div>
+    <div class="login-designer">صمم بواسطة أحمد البندر</div>
+  </div>
+</div>
+
+<!-- ===== MAIN SCREEN ===== -->
+<div id="mainScreen" class="screen">
+  <div class="header">
+    <div class="header-top">
+      <div>
+        <div class="header-title">🏥 مستشفى البصرة للنسائية والأطفال</div>
+        <div class="header-sub">شعبة المختبر — وحدة المخزن الداخلي</div>
+      </div>
+      <div class="header-user">
+        <span class="user-badge" id="headerUser">👤</span>
+        <button class="btn-logout" onclick="doLogout()">خروج</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="main">
+    <!-- Search -->
+    <div class="search-wrap">
+      <span class="search-icon">🔍</span>
+      <input type="text" id="searchInput" placeholder="بحث عن جهاز، موديل، رقم تسلسلي..." oninput="renderTable()">
+    </div>
+
+    <!-- Actions -->
+    <div class="actions-bar">
+      <button class="action-btn btn-add" onclick="openAddModal()">➕ إضافة جهاز</button>
+      <button class="action-btn btn-edit" onclick="openEditSelected()">✏️ تعديل جهاز</button>
+      <button class="action-btn btn-delete" onclick="deleteSelected()">🗑️ حذف جهاز</button>
+      <button class="action-btn btn-print" onclick="printReport()">🖨️ طباعة تقرير</button>
+    </div>
+
+    <!-- Data Table -->
+    <div class="data-box">
+      <div class="data-box-header">
+        <span>📋 قائمة الأجهزة</span>
+        <span class="device-count" id="deviceCount">0 جهاز</span>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>اختيار</th>
+              <th>#</th>
+              <th>اسم الجهاز</th>
+              <th>الموديل</th>
+              <th>الرقم التسلسلي</th>
+              <th>مكان العمل</th>
+              <th>الصلاحية</th>
+              <th>تاريخ التنصيب</th>
+              <th>إجراءات</th>
+            </tr>
+          </thead>
+          <tbody id="devicesTableBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="designer-mark">صمم بواسطة أحمد البندر</div>
+  </div>
+
+  <div class="bottom-nav">
+    <button class="nav-item active" onclick="showTab('devices')">
+      <span class="nav-icon">🖥️</span>
+      <span class="nav-label">الأجهزة</span>
+    </button>
+    <button class="nav-item" onclick="showTab('accounts')" id="navAccounts">
+      <span class="nav-icon">👥</span>
+      <span class="nav-label">الحسابات</span>
+    </button>
+    <button class="nav-item" onclick="openQRScan()">
+      <span class="nav-icon">📷</span>
+      <span class="nav-label">مسح QR</span>
+    </button>
+  </div>
+</div>
+
+<!-- ===== ADD/EDIT DEVICE MODAL ===== -->
+<div class="modal-overlay" id="deviceModal">
+  <div class="modal">
+    <div class="modal-header">
+      <h3 id="modalTitle">إضافة جهاز جديد</h3>
+      <button class="modal-close" onclick="closeModal('deviceModal')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-grid">
+        <div class="form-group">
+          <label>اسم الجهاز *</label>
+          <input type="text" id="fName" placeholder="مثال: مجهر">
+        </div>
+        <div class="form-group">
+          <label>الموديل *</label>
+          <input type="text" id="fModel" placeholder="مثال: XR-2000">
+        </div>
+      </div>
+      <div class="form-grid">
+        <div class="form-group">
+          <label>الرقم التسلسلي *</label>
+          <input type="text" id="fSerial" placeholder="SN-XXXXXX">
+        </div>
+        <div class="form-group">
+          <label>مكان العمل</label>
+          <select id="fLocation">
+            <option value="">اختر القسم</option>
+            <option>علم الأمراض (Pathology)</option>
+            <option>علم الجراثيم (Bacteriology)</option>
+            <option>الكيمياء (Chemistry)</option>
+            <option>أمراض الدم (Hematology)</option>
+            <option>الطوارئ (Emergency)</option>
+            <option>قسم آخر</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-group">
+        <label>صلاحية عمل الجهاز</label>
+        <input type="text" id="fValidity" placeholder="مثال: 3 سنوات / صالح حتى 2027">
+      </div>
+      <div class="form-group">
+        <label>تاريخ التنصيب</label>
+        <input type="date" id="fDate">
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-save" onclick="saveDevice()">💾 حفظ</button>
+      <button class="btn-cancel" onclick="closeModal('deviceModal')">إلغاء</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== QR VIEW MODAL ===== -->
+<div class="modal-overlay" id="qrModal">
+  <div class="modal">
+    <div class="modal-header">
+      <h3>📷 رمز QR للجهاز</h3>
+      <button class="modal-close" onclick="closeModal('qrModal')">✕</button>
+    </div>
+    <div class="qr-modal-body">
+      <div class="qr-device-name" id="qrDeviceName"></div>
+      <div class="qr-device-model" id="qrDeviceModel"></div>
+      <div id="qrContainer"></div>
+      <div class="qr-info-grid" id="qrInfoGrid"></div>
+      <div class="qr-scan-hint">📱 امسح الرمز لعرض معلومات الجهاز بدون إنترنت</div>
+    </div>
+  </div>
+</div>
+
+<!-- ===== ACCOUNTS MODAL ===== -->
+<div class="modal-overlay" id="accountsModal">
+  <div class="modal" style="max-width:420px">
+    <div class="modal-header">
+      <h3>👥 إدارة الحسابات</h3>
+      <button class="modal-close" onclick="closeModal('accountsModal')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-group">
+        <label>اسم المستخدم الجديد</label>
+        <input type="text" id="newAccUser" placeholder="اسم المستخدم">
+      </div>
+      <div class="form-group">
+        <label>كلمة المرور</label>
+        <input type="password" id="newAccPass" placeholder="كلمة المرور">
+      </div>
+      <button class="btn-save" style="width:100%;margin-bottom:20px" onclick="addAccount()">➕ إضافة حساب</button>
+      <div id="accountsList"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ===== QR SCAN MODAL ===== -->
+<div class="modal-overlay" id="qrScanModal">
+  <div class="modal">
+    <div class="modal-header">
+      <h3>📷 مسح رمز QR</h3>
+      <button class="modal-close" onclick="closeModal('qrScanModal')">✕</button>
+    </div>
+    <div class="modal-body" style="text-align:center;padding:30px">
+      <div style="font-size:64px;margin-bottom:16px">📷</div>
+      <p style="color:#6b7280;font-size:14px;margin-bottom:16px">
+        امسح رمز QR الموجود على الجهاز باستخدام كاميرا هاتفك للاطلاع على معلوماته
+      </p>
+      <p style="font-size:12px;color:#9ca3af">
+        💡 افتح تطبيق الكاميرا وصوّب على رمز QR
+      </p>
+    </div>
+  </div>
+</div>
+
+<!-- ===== CONFIRM DIALOG ===== -->
+<div class="confirm-overlay" id="confirmOverlay">
+  <div class="confirm-box">
+    <div class="confirm-icon">⚠️</div>
+    <div class="confirm-title">تأكيد الحذف</div>
+    <div class="confirm-msg" id="confirmMsg">هل أنت متأكد من حذف هذا الجهاز؟</div>
+    <div class="confirm-btns">
+      <button class="btn-confirm-yes" id="confirmYes">نعم، احذف</button>
+      <button class="btn-confirm-no" onclick="closeConfirm()">إلغاء</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== TOAST ===== -->
+<div class="toast" id="toast"></div>
+
+<script>
+// ===== DATA =====
+let devices = JSON.parse(localStorage.getItem('lab_devices') || '[]');
+let accounts = JSON.parse(localStorage.getItem('lab_accounts') || JSON.stringify([
+  { username: 'admin', password: 'admin123', role: 'admin' }
+]));
+let currentUser = null;
+let editingId = null;
+let selectedId = null;
+
+function save() {
+  localStorage.setItem('lab_devices', JSON.stringify(devices));
+  localStorage.setItem('lab_accounts', JSON.stringify(accounts));
+}
+
+// ===== AUTH =====
+function doLogin() {
+  const u = document.getElementById('loginUser').value.trim();
+  const p = document.getElementById('loginPass').value.trim();
+  const acc = accounts.find(a => a.username === u && a.password === p);
+  if (acc) {
+    currentUser = acc;
+    document.getElementById('loginError').style.display = 'none';
+    document.getElementById('loginScreen').classList.remove('active');
+    document.getElementById('mainScreen').classList.add('active');
+    document.getElementById('headerUser').textContent = '👤 ' + u;
+    // Show accounts nav only for admin
+    document.getElementById('navAccounts').style.display = acc.role === 'admin' ? 'flex' : 'none';
+    renderTable();
+  } else {
+    document.getElementById('loginError').style.display = 'block';
+  }
+}
+
+function doLogout() {
+  currentUser = null;
+  document.getElementById('loginUser').value = '';
+  document.getElementById('loginPass').value = '';
+  document.getElementById('mainScreen').classList.remove('active');
+  document.getElementById('loginScreen').classList.add('active');
+}
+
+// ===== TABLE =====
+function renderTable() {
+  const q = document.getElementById('searchInput').value.trim().toLowerCase();
+  let filtered = devices.filter(d =>
+    !q ||
+    (d.name||'').toLowerCase().includes(q) ||
+    (d.model||'').toLowerCase().includes(q) ||
+    (d.serial||'').toLowerCase().includes(q) ||
+    (d.location||'').toLowerCase().includes(q)
+  );
+  const tbody = document.getElementById('devicesTableBody');
+  document.getElementById('deviceCount').textContent = filtered.length + ' جهاز';
+  if (!filtered.length) {
+    tbody.innerHTML = `<tr><td colspan="9"><div class="empty-state"><div class="empty-icon">🔍</div><div>لا توجد أجهزة مسجلة</div></div></td></tr>`;
+    return;
+  }
+  tbody.innerHTML = filtered.map((d, i) => `
+    <tr>
+      <td><input type="radio" name="selRow" value="${d.id}" onchange="selectedId='${d.id}'"></td>
+      <td>${i+1}</td>
+      <td><b>${d.name}</b></td>
+      <td>${d.model||'—'}</td>
+      <td style="font-family:monospace">${d.serial||'—'}</td>
+      <td>${d.location||'—'}</td>
+      <td>${d.validity||'—'}</td>
+      <td>${d.date||'—'}</td>
+      <td>
+        <div class="row-actions">
+          <button class="row-btn edit" onclick="openEditModal('${d.id}')">✏️</button>
+          <button class="row-btn del" onclick="confirmDelete('${d.id}')">🗑️</button>
+          <button class="row-btn qr" onclick="showQR('${d.id}')">QR</button>
+        </div>
+      </td>
+    </tr>
+  `).join('');
+}
+
+// ===== ADD/EDIT =====
+function openAddModal() {
+  editingId = null;
+  document.getElementById('modalTitle').textContent = '➕ إضافة جهاز جديد';
+  ['fName','fModel','fSerial','fValidity','fDate'].forEach(id => document.getElementById(id).value = '');
+  document.getElementById('fLocation').value = '';
+  openModal('deviceModal');
+}
+
+function openEditModal(id) {
+  const d = devices.find(x => x.id === id);
+  if (!d) return;
+  editingId = id;
+  document.getElementById('modalTitle').textContent = '✏️ تعديل جهاز';
+  document.getElementById('fName').value = d.name||'';
+  document.getElementById('fModel').value = d.model||'';
+  document.getElementById('fSerial').value = d.serial||'';
+  document.getElementById('fLocation').value = d.location||'';
+  document.getElementById('fValidity').value = d.validity||'';
+  document.getElementById('fDate').value = d.date||'';
+  openModal('deviceModal');
+}
+
+function openEditSelected() {
+  if (!selectedId) { showToast('⚠️ اختر جهازاً أولاً'); return; }
+  openEditModal(selectedId);
+}
+
+function saveDevice() {
+  const name = document.getElementById('fName').value.trim();
+  const serial = document.getElementById('fSerial').value.trim();
+  if (!name || !serial) { showToast('⚠️ اسم الجهاز والرقم التسلسلي مطلوبان'); return; }
+  const data = {
+    name, serial,
+    model: document.getElementById('fModel').value.trim(),
+    location: document.getElementById('fLocation').value,
+    validity: document.getElementById('fValidity').value.trim(),
+    date: document.getElementById('fDate').value
+  };
+  if (editingId) {
+    const idx = devices.findIndex(x => x.id === editingId);
+    devices[idx] = { ...devices[idx], ...data };
+    showToast('✅ تم تعديل الجهاز');
+  } else {
+    data.id = 'D' + Date.now();
+    devices.push(data);
+    showToast('✅ تم إضافة الجهاز');
+  }
+  save(); closeModal('deviceModal'); renderTable();
+}
+
+// ===== DELETE =====
+function confirmDelete(id) {
+  const d = devices.find(x => x.id === id);
+  document.getElementById('confirmMsg').textContent = `هل تريد حذف جهاز "${d?.name}"؟`;
+  document.getElementById('confirmYes').onclick = () => { doDelete(id); closeConfirm(); };
+  document.getElementById('confirmOverlay').classList.add('open');
+}
+
+function deleteSelected() {
+  if (!selectedId) { showToast('⚠️ اختر جهازاً أولاً'); return; }
+  confirmDelete(selectedId);
+}
+
+function doDelete(id) {
+  devices = devices.filter(x => x.id !== id);
+  selectedId = null;
+  save(); renderTable();
+  showToast('🗑️ تم حذف الجهاز');
+}
+
+function closeConfirm() {
+  document.getElementById('confirmOverlay').classList.remove('open');
+}
+
+// ===== QR =====
+function showQR(id) {
+  const d = devices.find(x => x.id === id);
+  if (!d) return;
+  document.getElementById('qrDeviceName').textContent = d.name;
+  document.getElementById('qrDeviceModel').textContent = d.model || '';
+  // QR content
+  const info = [
+    'دائرة صحة البصرة',
+    'مستشفى البصرة للنسائية والأطفال',
+    'شعبة المختبر - وحدة المخزن الداخلي',
+    '---',
+    'الجهاز: ' + d.name,
+    'الموديل: ' + (d.model||'—'),
+    'الرقم التسلسلي: ' + (d.serial||'—'),
+    'مكان العمل: ' + (d.location||'—'),
+    'الصلاحية: ' + (d.validity||'—'),
+    'تاريخ التنصيب: ' + (d.date||'—'),
+  ].join('\n');
+  const qrDiv = document.getElementById('qrContainer');
+  qrDiv.innerHTML = '';
+  new QRCode(qrDiv, { text: info, width: 200, height: 200, colorDark: '#4a0080', colorLight: '#ffffff' });
+  document.getElementById('qrInfoGrid').innerHTML = [
+    ['اسم الجهاز', d.name],
+    ['الموديل', d.model||'—'],
+    ['الرقم التسلسلي', d.serial||'—'],
+    ['مكان العمل', d.location||'—'],
+    ['الصلاحية', d.validity||'—'],
+    ['تاريخ التنصيب', d.date||'—'],
+  ].map(([l,v]) => `<div class="qr-info-item"><div class="qr-info-label">${l}</div><div class="qr-info-value">${v}</div></div>`).join('');
+  openModal('qrModal');
+}
+
+// ===== PRINT =====
+function printReport() {
+  window.print();
+}
+
+// ===== ACCOUNTS =====
+function showTab(tab) {
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  if (tab === 'accounts') {
+    if (currentUser?.role !== 'admin') { showToast('⛔ هذه الخاصية للمشرف فقط'); return; }
+    event.currentTarget.classList.add('active');
+    renderAccounts();
+    openModal('accountsModal');
+  } else {
+    document.querySelectorAll('.nav-item')[0].classList.add('active');
+  }
+}
+
+function renderAccounts() {
+  const list = document.getElementById('accountsList');
+  const others = accounts.filter(a => a.username !== 'admin');
+  list.innerHTML = others.length ? others.map(a => `
+    <div class="account-card">
+      <div class="account-info">
+        <div class="account-avatar">👤</div>
+        <div>
+          <div class="account-name">${a.username}</div>
+          <span class="account-role role-user">مستخدم</span>
+        </div>
+      </div>
+      <button class="btn-remove-acc" onclick="removeAccount('${a.username}')">إزالة</button>
+    </div>
+  `).join('') : '<p style="text-align:center;color:#9ca3af;font-size:13px">لا توجد حسابات مضافة</p>';
+}
+
+function addAccount() {
+  const u = document.getElementById('newAccUser').value.trim();
+  const p = document.getElementById('newAccPass').value.trim();
+  if (!u || !p) { showToast('⚠️ أدخل اسم المستخدم وكلمة المرور'); return; }
+  if (accounts.find(a => a.username === u)) { showToast('⚠️ اسم المستخدم موجود مسبقاً'); return; }
+  accounts.push({ username: u, password: p, role: 'user' });
+  save();
+  document.getElementById('newAccUser').value = '';
+  document.getElementById('newAccPass').value = '';
+  renderAccounts();
+  showToast('✅ تم إضافة الحساب');
+}
+
+function removeAccount(username) {
+  accounts = accounts.filter(a => a.username !== username);
+  save(); renderAccounts();
+  showToast('🗑️ تم إزالة الحساب');
+}
+
+// ===== QR SCAN =====
+function openQRScan() { openModal('qrScanModal'); }
+
+// ===== MODAL HELPERS =====
+function openModal(id) { document.getElementById(id).classList.add('open'); }
+function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+
+// ===== TOAST =====
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2500);
+}
+
+// ===== PWA =====
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
+  });
+}
+
+// Enter key for login
+document.getElementById('loginPass').addEventListener('keydown', e => {
+  if (e.key === 'Enter') doLogin();
+});
+
+// Close modals on overlay click
+document.querySelectorAll('.modal-overlay').forEach(overlay => {
+  overlay.addEventListener('click', e => {
+    if (e.target === overlay) overlay.classList.remove('open');
+  });
+});
+</script>
+</body>
+</html>
